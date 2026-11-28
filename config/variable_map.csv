@@ -1,0 +1,16 @@
+concept,visit,raw_name,notes
+swanid,0,,participant ID (required for every visit)
+race,0,,
+site,0,,needed to check which sites measured BMD
+age,0,,
+bmi,0,,
+income,0,,
+insurance,0,,
+smoking,0,,
+spine_bmd,0,,g/cm^2
+hip_bmd,0,,femoral neck or total hip - note which
+meno_status,0,,
+age_fmp,0,,age at final menstrual period
+osteo_med,0,,osteoporosis medication use
+hormone_therapy,0,,
+fracture,0,,

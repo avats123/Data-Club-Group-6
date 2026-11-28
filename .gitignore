@@ -1,0 +1,25 @@
+# ---- SWAN data: never commit (ICPSR terms of use) ----
+data/raw/*
+!data/raw/.gitkeep
+data/processed/
+*.db
+*.sqlite
+*.dta
+*.sav
+*.por
+*.rda
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+
+# ---- Streamlit secrets ----
+.streamlit/secrets.toml

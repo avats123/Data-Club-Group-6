@@ -15,8 +15,12 @@ def load(df: pd.DataFrame, db_path=DB_PATH) -> None:
     with closing(sqlite3.connect(db_path)) as conn:
         df.to_sql("visits", conn, if_exists="replace", index=False)
 
-        if "race" in df.columns:
-            counts = df.groupby(["visit", "race"]).size().reset_index(name="n")
+        if "race_label" in df.columns:
+            counts = (df.groupby(["visit", "race_label"])
+                        .agg(n=("swanid", "size"),
+                             n_spine_bmd=("spine_bmd", "count"),
+                             n_hip_bmd=("hip_bmd", "count"))
+                        .reset_index())
             counts.to_sql("counts_by_race", conn, if_exists="replace", index=False)
 
         conn.commit()

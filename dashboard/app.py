@@ -26,8 +26,8 @@ def query(sql: str) -> pd.DataFrame:
 st.header("Cohort overview")
 counts = query("SELECT * FROM counts_by_race")
 st.plotly_chart(
-    px.bar(counts, x="race", y="n", color="visit", barmode="group",
-           labels={"n": "Participants", "race": "Race/ethnicity"}),
+    px.bar(counts, x="race_label", y="n", color="visit", barmode="group",
+           labels={"n": "Participants", "race_label": "Race/ethnicity"}),
     use_container_width=True,
 )
 # TODO: BMD explorer, menopause timing, model results

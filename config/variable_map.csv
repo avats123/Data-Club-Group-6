@@ -1,16 +1,22 @@
 concept,visit,raw_name,notes
-swanid,0,,participant ID (required for every visit)
-race,0,,
-site,0,,needed to check which sites measured BMD
-age,0,,
-bmi,0,,
-income,0,,
-insurance,0,,
-smoking,0,,
-spine_bmd,0,,g/cm^2
-hip_bmd,0,,femoral neck or total hip - note which
-meno_status,0,,
-age_fmp,0,,age at final menstrual period
-osteo_med,0,,osteoporosis medication use
-hormone_therapy,0,,
-fracture,0,,
+swanid,0,SWANID,participant ID - links all SWAN files
+race,0,RACE,1 Black / 2 Chinese / 3 Japanese / 4 White / 5 Hispanic (no visit suffix)
+age,0,AGE0,
+bmi,0,BMI0,
+income,0,INCOME0,1 <20k / 2 20-49k / 3 50-99k / 4 100k+
+ins_prepaid,0,PREPAID0,1 no / 2 yes (check-all-that-apply)
+ins_private,0,OTHRPRI0,1 no / 2 yes
+ins_medicare,0,MEDICAR0,1 no / 2 yes
+ins_medicaid,0,MEDICAI0,1 no / 2 yes
+ins_military,0,MILITAR0,1 no / 2 yes
+ins_none,0,NOINSUR0,1 no / 2 yes
+smoking_ever,0,SMOKERE0,1 no / 2 yes
+smoking_now,0,SMOKENO0,1 no / 2 yes
+spine_bmd,0,SPBMDT0,total spine g/cm^2 (cross-calibrated)
+hip_bmd,0,HPBMDT0,TOTAL hip g/cm^2 - not femoral neck
+meno_status,0,STATUS0,4 early peri / 5 pre / 7 undetermined (HT use)
+fracture_since20,0,BROKBON0,1 no / 2 yes
+hormone_pill,0,HORMPIL0,current hormone pill
+age_fmp,0,,not in baseline - everyone was pre/perimenopausal; derive from later visits
+osteo_med,0,,not found in baseline file
+site,0,,not in public baseline file

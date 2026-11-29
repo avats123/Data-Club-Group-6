@@ -24,10 +24,16 @@ def query(sql: str) -> pd.DataFrame:
 
 
 st.header("Cohort overview")
-counts = query("SELECT * FROM counts_by_race")
+counts = query("SELECT * FROM counts_by_race WHERE visit = 0")
+counts["Has spine BMD"] = counts["n_spine_bmd"]
+counts["No spine BMD"] = counts["n"] - counts["n_spine_bmd"]
+long = counts.melt(id_vars="race_label", value_vars=["Has spine BMD", "No spine BMD"],
+                   var_name="BMD scan", value_name="Participants")
 st.plotly_chart(
-    px.bar(counts, x="race_label", y="n", color="visit", barmode="group",
-           labels={"n": "Participants", "race_label": "Race/ethnicity"}),
+    px.bar(long, x="race_label", y="Participants", color="BMD scan",
+           labels={"race_label": "Race/ethnicity"}),
     use_container_width=True,
 )
+st.caption("Baseline visit. BMD scans weren't done for Hispanic participants in the public data, "
+           "so BMD comparisons cover Black, Chinese, Japanese and White women.")
 # TODO: BMD explorer, menopause timing, model results

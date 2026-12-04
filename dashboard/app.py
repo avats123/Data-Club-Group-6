@@ -32,6 +32,12 @@ V10_LABELS = {
 }
 MENO_ORDER = ["Pre/peri", "Natural post", "Surgical post", "Unknown"]
 
+# One distinct color per group, the same in every chart (Okabe-Ito palette: colorblind-safe)
+RACE_COLORS = {"Black": "#0072B2", "Chinese": "#E69F00", "Japanese": "#009E73",
+               "White": "#CC79A7", "Hispanic": "#D55E00"}
+px.defaults.color_discrete_map = RACE_COLORS
+MIN_N = 20      # groups smaller than this are flagged as unreliable
+
 st.set_page_config(page_title="Osteoporosis risk and disparities", layout="wide")
 st.title("Osteoporosis risk and disparities in midlife women")
 st.caption("SWAN baseline (1996–97, 3,302 women) and visit 10 (about 10 years later, 2,245 women). "
@@ -46,6 +52,14 @@ if not DB_PATH.exists():
 def query(sql: str) -> pd.DataFrame:
     with closing(sqlite3.connect(DB_PATH)) as conn:
         return pd.read_sql(sql, conn)
+
+
+def highlight_small(table: pd.DataFrame):
+    """Style a count table so cells below MIN_N stand out."""
+    styler = table.style
+    fmt = getattr(styler, "map", None) or styler.applymap
+    return fmt(lambda n: "background-color: #fde2e2; color: #9b1c1c; font-weight: 600"
+               if n < MIN_N else "")
 
 
 def gap_chart(res: pd.DataFrame, labels: dict, x_label: str):
@@ -266,13 +280,33 @@ with tab_v10:
                    "No Hispanic women remain: their study site stopped follow-up.")
 
         st.header("Bone density by menopausal status")
+        bm = v10b.dropna(subset=["meno_group"])
+        n_tab = (bm.pivot_table(index="race_label", columns="meno_group", values=outcome,
+                                aggfunc="count")
+                   .reindex(index=BMD_RACES, columns=MENO_ORDER).fillna(0).astype(int))
+        small = [(race, meno, int(n_tab.loc[race, meno])) for race in n_tab.index
+                 for meno in n_tab.columns if 0 < n_tab.loc[race, meno] < MIN_N]
+        show_small = st.checkbox(f"Show groups with fewer than {MIN_N} women", value=False)
+        if not show_small:
+            keep = ~bm.set_index(["race_label", "meno_group"]).index.isin(
+                [(race, meno) for race, meno, _ in small])
+            bm = bm[keep]
         st.plotly_chart(
-            px.box(v10b.dropna(subset=["meno_group"]), x="meno_group", y=outcome, color="race_label",
+            px.box(bm, x="meno_group", y=outcome, color="race_label",
                    category_orders={"meno_group": MENO_ORDER, "race_label": BMD_RACES},
                    labels={"meno_group": "Menopausal status", outcome: y_label, "race_label": "Race"}),
             use_container_width=True)
+        if small and not show_small:
+            hidden = "; ".join(f"{race} {meno.lower()} (n = {n})" for race, meno, n in small)
+            st.warning(f"Hidden because fewer than {MIN_N} women had scans: {hidden}. "
+                       "Tick the box above to show them.")
+        st.markdown("**Women with a scan in each box** (red = fewer than "
+                    f"{MIN_N}, too few to trust)")
+        st.dataframe(highlight_small(n_tab), use_container_width=True)
         st.caption("Postmenopausal women have lower bone density in every group, and Black women "
-                   "are higher within every menopause group.")
+                   "are higher within every menopause group. This chart shows the pattern; the "
+                   "regression below tests it while controlling for income, insurance, age and BMI, "
+                   "and its confidence intervals account for small groups.")
 
         if "model_results" not in tables:
             st.info("Run `python analysis/model.py`, then refresh.")
@@ -331,9 +365,24 @@ with tab_v10:
                 pct = (med.groupby("race_label")["on_med"].agg(["count", "mean"])
                           .reindex(BMD_RACES).reset_index())
                 pct["percent"] = pct["mean"] * 100
+                pct["label"] = [f"{p:.1f}% of {int(n):,}" for p, n in zip(pct["percent"], pct["count"])]
                 st.plotly_chart(
-                    px.bar(pct, x="race_label", y="percent",
-                           labels={"race_label": "", "percent": "% on osteoporosis medication"}),
+                    px.bar(pct, x="race_label", y="percent", color="race_label", text="label",
+                           category_orders={"race_label": BMD_RACES},
+                           labels={"race_label": "", "percent": "% on osteoporosis medication"})
+                      .update_layout(showlegend=False),
+                    use_container_width=True)
+                low = med.dropna(subset=["hip_bmd"])
+                low = low[low["hip_bmd"] <= low["hip_bmd"].quantile(0.25)]
+                low_n = (low.groupby("race_label")["on_med"].agg(["count", "sum"])
+                            .reindex(BMD_RACES).fillna(0).astype(int))
+                low_n.columns = ["Women in lowest 25% of hip BMD", "On medication"]
+                st.markdown("**Among the women with the lowest bone density** (red = fewer than "
+                            f"{MIN_N} women, or fewer than 5 on medication: too few to compare)")
+                st.dataframe(low_n.style.apply(
+                    lambda col: ["background-color: #fde2e2; color: #9b1c1c; font-weight: 600"
+                                 if (col.name.startswith("Women") and v < MIN_N)
+                                 or (col.name == "On medication" and v < 5) else "" for v in col]),
                     use_container_width=True)
                 mr = r_all[(r_all["analysis"] == "osteo_med") & r_all["term"].str.startswith("race: ")]
                 mr = mr.pivot(index="term", columns="model", values="coef")
@@ -344,5 +393,6 @@ with tab_v10:
                 st.caption("Percentage-point difference from White women in the chance of being on "
                            "medication. Black women are less often on medication, but comparing women "
                            "with the same hip bone density the gap mostly disappears: they need it less "
-                           "because their bones are denser. Among the women with the lowest bone "
-                           "density there are too few Black women to rule out undertreatment.")
+                           "because their bones are denser. The table above shows why the low-bone-density "
+                           "comparison is weak: few Black women fall in that group, so these numbers "
+                           "can't rule undertreatment in or out.")

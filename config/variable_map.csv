@@ -23,3 +23,12 @@ site,0,,not in public baseline file
 exercise,0,SPORTS0,1 never ... 6 more than once a week
 calcium_supp_mg,0,SUPCA0,supplement calcium mg/day
 steroid_ever,0,CORTEVE0,1 no / 2 yes
+swanid,10,SWANID,participant ID - links all SWAN files
+race,10,RACE,from screener; same codes as baseline
+age,10,AGE10,
+bmi,10,BMI10,
+income,10,INCOME10,1 <20k / 2 20-49k / 3 50-99k / 4 100k+
+spine_bmd,10,SPBMDT10,total spine g/cm^2 (cross-calibrated)
+hip_bmd,10,HPBMDT10,TOTAL hip g/cm^2
+meno_status,10,STATUS10,1 post by BSO / 2 natural post / 3 late peri / 4 early peri / 5 pre / 7 unknown HT / 8 unknown hysterectomy
+osteo_med,10,OSTEON110,osteoporosis non-IV medication: 1 no / 2 yes

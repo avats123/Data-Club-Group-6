@@ -4,10 +4,10 @@ import logging
 import numpy as np
 import pandas as pd
 
-from pipeline.config import (EARLY_MENOPAUSE_AGE, INCOME_LABELS,
-                             INSURANCE_PRIORITY, MISSING_CODE_EXEMPT,
-                             MISSING_CODES, NUMERIC_CONCEPTS, RACE_LABELS,
-                             VARIABLE_MAP_FILE)
+from pipeline.config import (CARRY_FORWARD_FROM_BASELINE, EARLY_MENOPAUSE_AGE,
+                             INCOME_LABELS, INSURANCE_PRIORITY, MENO_GROUPS,
+                             MENO_LABELS, MISSING_CODE_EXEMPT, MISSING_CODES,
+                             NUMERIC_CONCEPTS, RACE_LABELS, VARIABLE_MAP_FILE)
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +82,20 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
             ),
             index=df.index,
         ).replace("", pd.NA).astype("string")
+
+    # Menopausal status labels (same codes at every visit)
+    if "meno_status" in df.columns:
+        df["meno_label"] = df["meno_status"].map(MENO_LABELS).astype("string")
+        df["meno_group"] = df["meno_status"].map(MENO_GROUPS).astype("string")
+
+    # Variables only asked at baseline: copy each woman's baseline value to later visits
+    if (df["visit"] == 0).any():
+        base = df[df["visit"] == 0].set_index("swanid")
+        for col in CARRY_FORWARD_FROM_BASELINE:
+            if col in df.columns:
+                filled = df[col].isna() & df["visit"].ne(0)
+                df[col] = df[col].fillna(df["swanid"].map(base[col]))
+                log.info("Carried %s forward from baseline for %s rows", col, int(filled.sum()))
 
     if "age_fmp" in df.columns:
         early = df["age_fmp"].lt(EARLY_MENOPAUSE_AGE).astype("boolean")

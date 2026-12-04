@@ -1,9 +1,9 @@
-"""Run the full pipeline: extract -> transform -> validate -> load."""
+"""Run the full pipeline: extract -> transform -> validate -> load (+ run log)."""
 import logging
 import time
 
 from pipeline.extract import extract
-from pipeline.load import load
+from pipeline.load import load, log_run
 from pipeline.transform import transform
 from pipeline.validate import validate
 
@@ -18,7 +18,9 @@ def main() -> None:
     df = transform(frames)
     df = validate(df)
     load(df)
-    log.info("Pipeline finished in %.1fs", time.time() - start)
+    seconds = time.time() - start
+    log_run(df, seconds)
+    log.info("Pipeline finished in %.1fs", seconds)
 
 
 if __name__ == "__main__":

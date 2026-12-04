@@ -20,3 +20,6 @@ hormone_pill,0,HORMPIL0,current hormone pill
 age_fmp,0,,not in baseline - everyone was pre/perimenopausal; derive from later visits
 osteo_med,0,,not found in baseline file
 site,0,,not in public baseline file
+exercise,0,SPORTS0,1 never ... 6 more than once a week
+calcium_supp_mg,0,SUPCA0,supplement calcium mg/day
+steroid_ever,0,CORTEVE0,1 no / 2 yes

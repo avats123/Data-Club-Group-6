@@ -32,3 +32,4 @@ spine_bmd,10,SPBMDT10,total spine g/cm^2 (cross-calibrated)
 hip_bmd,10,HPBMDT10,TOTAL hip g/cm^2
 meno_status,10,STATUS10,1 post by BSO / 2 natural post / 3 late peri / 4 early peri / 5 pre / 7 unknown HT / 8 unknown hysterectomy
 osteo_med,10,OSTEON110,osteoporosis non-IV medication: 1 no / 2 yes
+fracture_recent,10,BROKEBO10,number of broken-bone events since last visit (0/1/2)

@@ -148,6 +148,16 @@ with tab_data:
         st.dataframe(runs.head(20), hide_index=True, use_container_width=True)
         st.caption("Every run of run_pipeline.py adds a row per visit: rows in, women, scans, columns "
                    "and run time. A sudden change between runs would signal a problem upstream.")
+    if "pipeline_inputs" in tables:
+        st.subheader("Input files used by each run")
+        inp = query("SELECT * FROM pipeline_inputs ORDER BY run_at DESC, visit")
+        inp["size_MB"] = (inp["size_bytes"] / 1e6).round(2)
+        inp["fingerprint"] = inp["sha256"].str[:12]
+        st.dataframe(inp[["run_at", "visit", "filename", "size_MB", "fingerprint"]].head(20),
+                     hide_index=True, use_container_width=True)
+        st.caption("Data lineage: each run records a SHA-256 fingerprint of every raw file. The same "
+                   "file always gives the same fingerprint, so a change here means the input data "
+                   "changed (for example a new ICPSR release), not the code.")
 
 # =============================================================== TAB 2
 with tab_explore:
@@ -350,6 +360,31 @@ with tab_v10:
                     "the Black–White gap.** Being postmenopausal lowers bone density a lot, but Black "
                     "women stay higher within each menopause group. Insurance here is each woman's "
                     "baseline insurance, since it wasn't asked again at visit 10.")
+
+                rr = r_all[(r_all["analysis"] == "visit10_risk") & (r_all["outcome"] == outcome)]
+                if len(rr):
+                    st.header("Women with at least one osteoporosis risk factor")
+                    st.markdown("The group our project proposal asked about: women at visit 10 who "
+                                "smoked, had ever used steroids or didn't exercise (at baseline), had "
+                                "broken a bone since age 20 or since the last visit, or had a BMI "
+                                "under 20.")
+                    fig, table, n = gap_chart(rr, V10_LABELS,
+                                              f"Difference vs White women, at-risk women ({y_label})")
+                    st.plotly_chart(fig, use_container_width=True)
+                    st.dataframe(table.style.format("{:+.3f}"), use_container_width=True)
+                    if "risk_factors" in tables:
+                        rf = query("SELECT * FROM risk_factors").merge(
+                            v10[["swanid", "race_label"]], on="swanid")
+                        names = {"current_smoker": "Current smoker", "steroid_use": "Ever used steroids",
+                                 "no_exercise": "No exercise", "prior_fracture": "Broken bone",
+                                 "low_bmi": "BMI under 20", "at_risk": "At least one"}
+                        cols = [c for c in names if c in rf.columns]
+                        share = (rf[rf["race_label"].isin(BMD_RACES)].groupby("race_label")[cols]
+                                   .mean().mul(100).reindex(BMD_RACES).rename(columns=names))
+                        st.markdown("**% of women with each risk factor**")
+                        st.dataframe(share.style.format("{:.0f}%"), use_container_width=True)
+                    st.caption(f"Same {n:,} at-risk women in every step. The Black–White gap holds in "
+                               "this group too, so the main finding isn't limited to lower-risk women.")
 
                 st.header("Did any group lose bone faster over 10 years?")
                 both = query("SELECT swanid, visit, race_label, spine_bmd, hip_bmd FROM visits "

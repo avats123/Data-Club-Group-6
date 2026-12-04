@@ -18,6 +18,8 @@ after accounting for income and insurance, and do they hold up through menopause
   controlling for menopausal status, and Black women lost bone at the same rate as White women.
 - Less often on osteoporosis medication, but mostly because their bones are denser: among
   women with the same bone density the gap is small and not significant.
+- The gap also holds among women with at least one osteoporosis risk factor (the group the
+  proposal asked about): +0.072 spine and +0.062 hip after all controls.
 
 **Chinese and Japanese women**
 - Lower raw bone density than White women, but at the spine the difference disappears once
@@ -56,14 +58,21 @@ The figures in `figures/` only contain summary statistics, so they're safe to co
 
 ## Running it
 
-Run from the repo root, in this order (each step uses the output of the one before):
+One command runs everything in order and stops at the first failing step:
+
+```bash
+bash run_all.sh               # pipeline -> regressions -> missing-scan check -> heatmaps
+bash run_all.sh --dashboard   # same, then opens the dashboard at http://localhost:8501
+```
+
+Or run the steps yourself, in this order (each uses the output of the one before):
 
 ```bash
 python run_pipeline.py            # raw files -> data/swan.db
-python analysis/model.py          # regressions -> model_results table
+python analysis/model.py          # regressions -> model_results, risk_factors tables
 python analysis/missing_bmd.py    # missing-scan bias check -> bmd_missing_check table
 python analysis/heatmap.py        # correlation heatmaps -> figures/
-streamlit run dashboard/app.py    # dashboard at http://localhost:8501
+streamlit run dashboard/app.py    # dashboard
 ```
 
 Run `git pull` before starting work, so you begin from the latest version.
@@ -81,6 +90,7 @@ pipeline/
   validate.py           quality checks
   load.py               write to SQLite + run log
 run_pipeline.py         runs the four pipeline steps in order
+run_all.sh              runs the pipeline, analyses and heatmaps in one command
 analysis/
   model.py              all regressions
   missing_bmd.py        do women without scans differ?
@@ -95,16 +105,22 @@ data/raw/               SWAN files (not in git)
 
 | Step | File | What it does |
 |---|---|---|
-| Extract | `pipeline/extract.py` | Reads each visit file listed in `config/visits.csv` |
+| Extract | `pipeline/extract.py` | Reads each visit file listed in `config/visits.csv`, and records each file's size and SHA-256 fingerprint |
 | Transform | `pipeline/transform.py` | Renames raw SWAN columns via `config/variable_map.csv` and stacks visits (one row per woman per visit); recodes −1/−7/−8/−9 to missing; adds race, income and menopause labels; collapses six insurance yes/no questions into one category; rebuilds smoking status (never-smokers were skipped on "do you smoke now"); copies baseline-only variables (insurance) forward to visit 10 |
 | Validate | `pipeline/validate.py` | Stops on missing IDs, duplicate (woman, visit) rows or invalid race codes; checks each visit's row count against its codebook; warns on implausible values; reports missingness by visit |
-| Load | `pipeline/load.py` | Writes `visits` and `counts_by_race`, and appends a row per visit to `pipeline_runs` (run history) |
+| Load | `pipeline/load.py` | Writes `visits` and `counts_by_race`; appends a row per visit to `pipeline_runs` (what came out) and a row per raw file to `pipeline_inputs` (what went in) |
 
 Adding a variable or a visit means adding rows to the config CSVs, not changing code.
 
+**Monitoring and data lineage.** Every run leaves a record of what went in and what came out.
+A file's fingerprint (SHA-256 hash) is identical every time the file is unchanged and
+completely different if a single byte changes, so any result can be traced back to the exact
+version of the data that produced it. That matters because ICPSR does release corrected files
+(the visit 10 codebook notes a fix to spine BMD for 43 participants).
+
 **Variables used:** race, age, BMI, income, insurance, smoking, exercise, calcium
-supplements, steroid use, menopausal status, spine and total hip BMD, and (visit 10)
-osteoporosis medication.
+supplements, steroid use, broken bones, menopausal status, spine and total hip BMD, and
+(visit 10) osteoporosis medication.
 
 ## Analyses (`analysis/model.py`)
 
@@ -118,6 +134,11 @@ the same step-by-step series use the same women, so their race numbers compare f
 | `visit10` | Spine or hip BMD at visit 10 | race only → + income & insurance → + age & BMI → + menopausal status |
 | `change` | 10-year change in BMD | race + baseline income, insurance, age, BMI + visit 10 menopausal status |
 | `osteo_med` | On osteoporosis medication at visit 10 (0/1) | raw → + hip BMD → + age, income, insurance (linear probability model: coefficients are percentage-point differences) |
+| `visit10_risk` | Spine or hip BMD at visit 10, women with at least one risk factor | same steps as `visit10` |
+
+**Risk factors** (saved per woman to the `risk_factors` table): current smoker, ever used
+steroids or no exercise (from baseline), a broken bone since age 20 or since the previous
+visit, or BMI under 20. 1,133 of the 2,245 visit 10 women have at least one.
 
 `analysis/heatmap.py` draws one correlation heatmap per visit (mixing visits would count most
 women twice and exaggerate age effects) and checks that no two predictors are correlated
@@ -130,10 +151,10 @@ colorblind-safe color, the same in every chart.
 
 | Tab | Contents |
 |---|---|
-| 1. Data & pipeline | Who has a bone scan; whether women without scans differ; % missing per column; pipeline run history |
+| 1. Data & pipeline | Who has a bone scan; whether women without scans differ; % missing per column; pipeline run history and input-file fingerprints |
 | 2. Exploration | BMD by race with income/insurance filters; histograms by race and menopausal status; income and insurance by race; BMD by income within race; BMD vs BMI |
 | 3. Results (baseline) | Step chart of each group's gap vs White women as controls are added; lifestyle effects; menopause models |
-| 4. Ten years later | Menopausal status by race; BMD by menopausal status (groups under 20 women hidden by default, with a checkbox to show them and a highlighted count table); visit 10 step chart; 10-year bone loss; osteoporosis medication with sample sizes |
+| 4. Ten years later | Menopausal status by race; BMD by menopausal status (groups under 20 women hidden by default, with a checkbox to show them and a highlighted count table); visit 10 step chart; the same chart for women with at least one risk factor, with % of each risk factor by race; 10-year bone loss; osteoporosis medication with sample sizes |
 
 ## Database tables (`data/swan.db`)
 
@@ -142,6 +163,8 @@ colorblind-safe color, the same in every chart.
 | `visits` | pipeline | Clean data, one row per woman per visit |
 | `counts_by_race` | pipeline | Women and BMD scans by visit and race |
 | `pipeline_runs` | pipeline | One row per visit per run: rows, women, scans, run time |
+| `pipeline_inputs` | pipeline | One row per raw file per run: filename, size, SHA-256 fingerprint |
+| `risk_factors` | `analysis/model.py` | Each visit 10 woman's risk-factor flags |
 | `model_results` | `analysis/model.py` | Every regression coefficient, CI and p-value |
 | `bmd_missing_check` | `analysis/missing_bmd.py` | Women with vs. without scans |
 

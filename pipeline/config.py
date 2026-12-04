@@ -17,7 +17,7 @@ MISSING_CODES: list[float] = [-1, -7, -8, -9]
 MISSING_CODE_EXEMPT = ["swanid", "visit"]
 
 # Concepts that should be numeric after cleaning.
-NUMERIC_CONCEPTS = ["age", "bmi", "spine_bmd", "hip_bmd", "age_fmp", "exercise", "calcium_supp_mg"]
+NUMERIC_CONCEPTS = ["age", "bmi", "spine_bmd", "hip_bmd", "age_fmp", "exercise", "calcium_supp_mg", "fracture_recent"]
 
 RACE_LABELS = {1: "Black", 2: "Chinese", 3: "Japanese", 4: "White", 5: "Hispanic"}
 INCOME_LABELS = {1: "<$20k", 2: "$20k-49k", 3: "$50k-99k", 4: "$100k+"}

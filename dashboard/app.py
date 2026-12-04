@@ -6,6 +6,7 @@ Needs data/swan.db, created by:
     python analysis/missing_bmd.py  (tab 1, missing-scan check)
 """
 import sqlite3
+import textwrap
 from contextlib import closing
 from pathlib import Path
 
@@ -62,20 +63,34 @@ def highlight_small(table: pd.DataFrame):
                if n < MIN_N else "")
 
 
-def gap_chart(res: pd.DataFrame, labels: dict, x_label: str):
-    """Dot chart of race coefficients, one dot per model, with 95% CIs."""
+def gap_chart(res: pd.DataFrame, labels: dict, y_label: str):
+    """Step chart: one line per group, one step per model, so you can watch each
+    group's gap change as controls are added. Error bars are 95% CIs."""
     g = res[res["model"].isin(labels) & res["term"].str.startswith("race: ")].copy()
     g["group"] = g["term"].str.replace("race: ", "", regex=False)
+    order = [k for k in labels if k in set(g["model"])]
+    step = {k: i for i, k in enumerate(order)}
+    nudge = {"Black": -0.07, "Chinese": 0.0, "Japanese": 0.07}   # keep error bars from overlapping
+    g["x"] = g["model"].map(step) + g["group"].map(nudge).fillna(0)
     g["model_label"] = g["model"].map(labels)
     g["err_plus"] = g["ci_high"] - g["coef"]
     g["err_minus"] = g["coef"] - g["ci_low"]
-    order = [v for k, v in labels.items() if k in set(g["model"])]
-    fig = px.scatter(g, x="coef", y="group", color="model_label",
-                     error_x="err_plus", error_x_minus="err_minus",
-                     category_orders={"model_label": order, "group": ["Black", "Chinese", "Japanese"]},
-                     labels={"coef": x_label, "group": "", "model_label": "Model"})
-    fig.add_vline(x=0, line_dash="dash")
-    table = g.pivot(index="group", columns="model_label", values="coef")[order]
+    g = g.sort_values(["group", "x"])
+
+    fig = px.line(g, x="x", y="coef", color="group", markers=True,
+                  error_y="err_plus", error_y_minus="err_minus",
+                  category_orders={"group": ["Black", "Chinese", "Japanese"]},
+                  hover_data={"x": False, "model_label": True, "coef": ":.3f", "p_value": ":.3g"},
+                  labels={"coef": y_label, "group": "Group", "model_label": "Model",
+                          "p_value": "p-value"})
+    fig.add_hline(y=0, line_dash="dash", annotation_text="same as White women",
+                  annotation_position="bottom right")
+    fig.update_traces(line_width=3, marker_size=10)
+    fig.update_xaxes(title="Controls added, left to right", tickmode="array",
+                     tickvals=list(range(len(order))),
+                     ticktext=["<br>".join(textwrap.wrap(labels[k].split(". ", 1)[-1], 18))
+                               for k in order])
+    table = g.pivot(index="group", columns="model_label", values="coef")[[labels[k] for k in order]]
     return fig, table, int(g["n"].iloc[0]) if len(g) else 0
 
 
@@ -225,10 +240,13 @@ with tab_results:
         st.plotly_chart(fig, use_container_width=True)
         st.dataframe(table.style.format("{:+.3f}"), use_container_width=True)
         st.markdown(
-            f"Each dot is how much higher (right of the line) or lower (left) a group's bone "
-            f"density is than White women's, with a 95% confidence interval. Every model uses the "
-            f"same {n:,} women. **Income and insurance (model 2) barely move the Black–White gap, "
-            f"and neither does lifestyle (model 4).** The shrinkage comes from age and BMI (model 3).")
+            f"Each point is how much higher (above the dashed line) or lower (below) a group's bone "
+            f"density is than White women's; bars are 95% confidence intervals, and a bar crossing "
+            f"the dashed line means no clear difference. Reading left to right adds controls; every "
+            f"step uses the same {n:,} women. **The Black line stays flat when income and insurance "
+            f"are added, drops only when age and BMI are added, and stays well above zero.** The "
+            f"Chinese and Japanese lines rise to about zero at that same step: their lower bone "
+            f"density is mostly explained by body size.")
 
         if "lifestyle" in set(r["model"]):
             st.subheader("Lifestyle factors in model 4")
